@@ -153,7 +153,10 @@ tracker = ProcessTracker()
 def _parse_launch_args(raw_args: str) -> list[str]:
     if not raw_args.strip():
         return []
-    parts = shlex.split(raw_args, posix=False)
+    try:
+        parts = shlex.split(raw_args, posix=False)
+    except ValueError as exc:
+        raise LauncherError(f"Invalid launch arguments: {exc}") from exc
     return [p.strip('"') if len(p) >= 2 and p.startswith('"') and p.endswith('"') else p for p in parts]
 
 

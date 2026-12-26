@@ -830,3 +830,94 @@ def test_reorder_tier_persists_positions(isolated_env) -> None:
     assert by_id[g2["id"]]["tier_rank"] == "S"
     assert by_id[g2["id"]]["tier_order"] == 2
 
+
+def test_input_hardening_and_safe_scanning(
+    isolated_env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.save_detector import _inspect_game_dir, scan_local_directories
+
+    client, cfg = isolated_env
+
+    # 1. Surrounding quotes and whitespace stripped; steam:// URIs preserved
+    created = client.post(
+        "/api/games",
+        json={
+            "title": "Quoted Path Game",
+            "exe_path": '  "C:/Games/Quoted/game.exe"  ',
+            "save_folder_path": "  'C:/Saves/Quoted'  ",
+            "auto_fetch_art": False,
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["exe_path"] == "C:/Games/Quoted/game.exe"
+    assert created.json()["save_folder_path"] == "C:/Saves/Quoted"
+
+    steam_game = client.post(
+        "/api/games",
+        json={
+            "title": "URI Game",
+            "exe_path": '  "steam://rungameid/400"  ',
+            "auto_fetch_art": False,
+        },
+    )
+    assert steam_game.status_code == 201
+    assert steam_game.json()["exe_path"] == "steam://rungameid/400"
+
+    # 2. Unclosed quote in launch_args returns 400 cleanly (not 500)
+    exe_file = tmp_path / "args_test.exe"
+    exe_file.write_bytes(b"MZ")
+    bad_args_game = client.post(
+        "/api/games",
+        json={
+            "title": "Bad Args Game",
+            "exe_path": str(exe_file),
+            "launch_args": '-name "unclosed',
+            "auto_fetch_art": False,
+        },
+    ).json()
+    launch_res = client.post(f"/api/games/{bad_args_game['id']}/launch")
+    assert launch_res.status_code == 400
+    assert "launch arguments" in launch_res.json()["detail"].lower()
+
+    # 3. reorder-tier deduplicates IDs and reports missing/unknown IDs
+    reorder = client.post(
+        "/api/games/reorder-tier",
+        json={
+            "tier_rank": "A",
+            "game_ids": [steam_game.json()["id"], steam_game.json()["id"], 999999, created.json()["id"]],
+        },
+    )
+    assert reorder.status_code == 200
+    rbody = reorder.json()
+    assert rbody["updated_count"] == 2
+    assert rbody["skipped_ids"] == [999999]
+    by_id = {g["id"]: g for g in client.get("/api/games").json()}
+    assert by_id[steam_game.json()["id"]]["tier_order"] == 0
+    assert by_id[created.json()["id"]]["tier_order"] == 1
+
+    # 4. .ini save hint matches non-C: drive letters (e.g. D:\Users\...)
+    emu_dir = tmp_path / "NonCDriveGame"
+    emu_dir.mkdir()
+    (emu_dir / "steam_emu.ini").write_text(
+        "AppId=12345\n### Save path: D:\\Users\\Public\\Documents\\Steam\\CODEX\\12345\n",
+        encoding="utf-8",
+    )
+    app_id, _emu, explicit = _inspect_game_dir(emu_dir)
+    assert app_id == "12345"
+    assert any(str(p).lower().startswith("d:\\users\\public\\documents") for p in explicit)
+
+    # 5. Deeply nested files beyond MAX_SCAN_DEPTH are skipped without error
+    games_dir = tmp_path / "ScanRoot"
+    deep = games_dir / "Collection" / "a" / "b" / "c" / "d" / "e"
+    deep.mkdir(parents=True)
+    (deep / "too_deep.gba").write_bytes(b"ROM")
+    shallow = games_dir / "Collection" / "ok.gba"
+    shallow.write_bytes(b"ROM")
+    monkeypatch.setattr(cfg, "games_dir", games_dir)
+    monkeypatch.setattr(cfg, "downloads_dir", tmp_path / "NoDownloads")
+    scan = scan_local_directories()
+    names = {i["name"] for i in scan["installed_folders"]}
+    assert "ok" in names
+    assert "too deep" not in names
+
+

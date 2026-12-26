@@ -84,7 +84,7 @@ def _inspect_game_dir(game_dir: Path) -> tuple[str | None, str | None, list[Path
 
         # Parse explicit Windows path comments like:
         # "### Game data is stored at %SystemDrive%\Users\Public\Documents\Steam\CODEX\870780"
-        for raw_path in re.findall(r"(?:%SystemDrive%|C:)[\\/](?:Users|ProgramData)[^\r\n\"']+", text, flags=re.IGNORECASE):
+        for raw_path in re.findall(r"(?:%SystemDrive%|[A-Z]:)[\\/](?:Users|ProgramData)[^\r\n\"']+", text, flags=re.IGNORECASE):
             expanded = os.path.expandvars(raw_path.replace("%SystemDrive%", os.getenv("SystemDrive", "C:")))
             explicit_paths.append(Path(expanded))
 
@@ -140,11 +140,14 @@ def detect_save_folder(exe_path: str | None = None, title: str | None = None) ->
             add_candidate(game_dir / sub, "Game Folder")
 
         # If emulator save files (.sav, .sa2, .dsv, .srm) live alongside the ROM, treat game_dir as save folder
-        if game_dir.is_dir() and any(
-            p.is_file() and p.suffix.lower() in {".sav", ".sa2", ".dsv", ".srm"}
-            for p in game_dir.iterdir()
-        ):
-            add_candidate(game_dir, "Emulator Save Folder")
+        try:
+            if game_dir.is_dir() and any(
+                p.is_file() and p.suffix.lower() in {".sav", ".sa2", ".dsv", ".srm"}
+                for p in game_dir.iterdir()
+            ):
+                add_candidate(game_dir, "Emulator Save Folder")
+        except OSError:
+            pass
 
         # Minecraft / SKlauncher saves
         if "sklauncher" in str(exe).lower() or "minecraft" in (title or "").lower():
@@ -256,6 +259,45 @@ def _pick_best_exe(exes: list[Path], folder_name: str = "") -> Path | None:
     return sorted(valid, key=sort_key)[0]
 
 
+MAX_SCAN_DEPTH = 4
+SKIP_DIR_NAMES = {
+    "$recycle.bin",
+    "system volume information",
+    "windows",
+    "node_modules",
+    ".git",
+    "__pycache__",
+}
+
+
+def _safe_walk_files(root: Path, max_depth: int = MAX_SCAN_DEPTH) -> list[Path]:
+    """Walk files up to max_depth without following symlinks or crashing on unreadable folders."""
+    files: list[Path] = []
+    root_depth = len(root.parts)
+
+    def _on_error(_err: OSError) -> None:
+        return None
+
+    try:
+        for dirpath, dirnames, filenames in os.walk(root, onerror=_on_error, followlinks=False):
+            cur = Path(dirpath)
+            rel_depth = len(cur.parts) - root_depth
+            if rel_depth >= max_depth:
+                dirnames[:] = []
+            else:
+                dirnames[:] = [
+                    d
+                    for d in sorted(dirnames, key=str.lower)
+                    if d.lower() not in SKIP_DIR_NAMES
+                    and not any(tok in d.lower() for tok in IGNORE_PATH_TOKENS)
+                ]
+            for fname in sorted(filenames, key=str.lower):
+                files.append(cur / fname)
+    except OSError:
+        return files
+    return files
+
+
 def scan_local_directories() -> dict[str, list[dict[str, str]]]:
     """Scan C:\\Games (installed games, including multi-game nested folders) and C:\\GameDownload."""
     settings = get_settings()
@@ -263,13 +305,23 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
     downloads: list[dict[str, str]] = []
 
     if settings.games_dir.is_dir():
-        for entry in sorted(settings.games_dir.iterdir(), key=lambda p: p.name.lower()):
-            if not entry.is_dir():
+        try:
+            top_entries = sorted(settings.games_dir.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            top_entries = []
+        for entry in top_entries:
+            try:
+                if not entry.is_dir():
+                    continue
+            except OSError:
                 continue
-            if any(skip in entry.name.lower() for skip in ("minecraftserver", "backup")):
+            if entry.name.lower() in SKIP_DIR_NAMES or any(skip in entry.name.lower() for skip in ("minecraftserver", "backup")):
                 continue
 
-            top_exes = [p for p in entry.iterdir() if p.is_file() and _is_valid_game_exe(p)]
+            try:
+                top_exes = [p for p in entry.iterdir() if p.is_file() and _is_valid_game_exe(p)]
+            except OSError:
+                continue
             best_top_exe = _pick_best_exe(top_exes, entry.name)
             if best_top_exe is not None:
                 save_info = detect_save_folder(str(best_top_exe), title=entry.name)
@@ -290,8 +342,11 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
             seen_nested: set[str] = set()
             nested_exe_dirs: dict[Path, list[Path]] = {}
 
-            for sub in sorted(entry.rglob("*"), key=lambda p: str(p).lower()):
-                if not sub.is_file():
+            for sub in _safe_walk_files(entry):
+                try:
+                    if not sub.is_file():
+                        continue
+                except OSError:
                     continue
                 low_path = str(sub).lower()
                 if any(skip in low_path for skip in IGNORE_PATH_TOKENS):
@@ -321,7 +376,7 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
                                 detected_kind = "GBA"
                             elif ".nds" in exts_in_zip:
                                 detected_kind = "NDS"
-                    except zipfile.BadZipFile:
+                    except (zipfile.BadZipFile, OSError):
                         detected_kind = None
 
                 if detected_kind:
@@ -386,8 +441,16 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
                 )
 
     if settings.downloads_dir.is_dir():
-        for entry in sorted(settings.downloads_dir.iterdir(), key=lambda p: p.name.lower()):
-            kind = "repack_folder" if entry.is_dir() else "torrent_file" if entry.suffix.lower() == ".torrent" else "file"
+        try:
+            dl_entries = sorted(settings.downloads_dir.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            dl_entries = []
+        for entry in dl_entries:
+            try:
+                is_dir = entry.is_dir()
+            except OSError:
+                continue
+            kind = "repack_folder" if is_dir else "torrent_file" if entry.suffix.lower() == ".torrent" else "file"
             downloads.append(
                 {
                     "name": entry.name,

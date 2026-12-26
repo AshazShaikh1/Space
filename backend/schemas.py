@@ -2,10 +2,25 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def _clean_path_input(value: str | None) -> str | None:
+    """Trim whitespace, strip matching surrounding quotes, and expand env vars/~ on local paths."""
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {'"', "'"}:
+        cleaned = cleaned[1:-1].strip()
+    if not cleaned:
+        return cleaned
+    if cleaned.lower().startswith(("steam://", "com.epicgames.launcher://", "http://", "https://")):
+        return cleaned
+    return os.path.expanduser(os.path.expandvars(cleaned))
 
 InstallStatus = Literal["installed", "archived"]
 CompletionStatus = Literal["playing", "completed", "100%", "backlog", "dropped"]
@@ -94,6 +109,13 @@ class GameCreate(BaseModel):
     logo_url: str | None = None
     auto_fetch_art: bool = True
 
+    @field_validator("exe_path", "save_folder_path", mode="before")
+    @classmethod
+    def _normalize_paths(cls, value: object) -> object:
+        if isinstance(value, str):
+            return _clean_path_input(value)
+        return value
+
 
 class GameUpdate(BaseModel):
     """Partial update payload for PATCH /api/games/{id}."""
@@ -117,6 +139,13 @@ class GameUpdate(BaseModel):
     cover_url: str | None = None
     hero_url: str | None = None
     logo_url: str | None = None
+
+    @field_validator("exe_path", "save_folder_path", mode="before")
+    @classmethod
+    def _normalize_paths(cls, value: object) -> object:
+        if isinstance(value, str):
+            return _clean_path_input(value)
+        return value
 
 
 class GameOut(BaseModel):

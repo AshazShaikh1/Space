@@ -318,22 +318,27 @@ def create_app() -> FastAPI:
     @app.post("/api/games/reorder-tier", tags=["games"])
     def reorder_tier_endpoint(payload: TierReorderRequest, db: Session = Depends(get_db)) -> dict[str, object]:
         """Persist exact intra-tier game ordering (and move games into tier_rank if changed)."""
-        if not payload.game_ids:
-            return {"status": "ok", "updated_count": 0}
+        unique_ids = list(dict.fromkeys(payload.game_ids))
+        if not unique_ids:
+            return {"status": "ok", "updated_count": 0, "skipped_ids": []}
         games_map = {
             g.id: g
-            for g in db.scalars(select(Game).where(Game.id.in_(payload.game_ids))).all()
+            for g in db.scalars(select(Game).where(Game.id.in_(unique_ids))).all()
         }
         updated = 0
-        for idx, gid in enumerate(payload.game_ids):
+        skipped_ids: list[int] = []
+        pos = 0
+        for gid in unique_ids:
             game = games_map.get(gid)
             if game is None:
+                skipped_ids.append(gid)
                 continue
             game.tier_rank = payload.tier_rank
-            game.tier_order = idx
+            game.tier_order = pos
+            pos += 1
             updated += 1
         db.commit()
-        return {"status": "ok", "updated_count": updated}
+        return {"status": "ok", "updated_count": updated, "skipped_ids": skipped_ids}
 
     @app.get("/api/games/{game_id}", response_model=GameDetailOut, tags=["games"])
     def get_game(game_id: int, db: Session = Depends(get_db)) -> GameDetailOut:
