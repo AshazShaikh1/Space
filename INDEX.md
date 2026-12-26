@@ -15,6 +15,7 @@ Space | Tauri v2, React 19, Vite 6, Tailwind v4, FastAPI, SQLite | src/main.tsx,
 - backend/save_detector.py — FitGirl/emulator save heuristics and recursive C:\Games scanner
 - backend/scraper.py — SteamGridDB v2 async client and Pillow media downscaler
 - backend/store_import.py — Keyless local/public Steam and Epic (legendary) library importer
+- backend/run_server.py — Standalone uvicorn entrypoint for frozen PyInstaller releases
 - backend/requirements.txt — Python backend dependencies
 - backend/tests/test_api.py — Pytest integration/unit suite for backend API and launcher
 - src/main.tsx — React 19 entrypoint rendering App

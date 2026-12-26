@@ -3,17 +3,30 @@
 from __future__ import annotations
 
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 BACKEND_DIR = Path(__file__).resolve().parent
-BASE_DIR = BACKEND_DIR.parent
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+BASE_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else BACKEND_DIR.parent
 
-# Load .env from backend/ first, then project root if present.
+
+def _default_data_dir() -> Path:
+    if IS_FROZEN:
+        local_app_data = os.getenv("LOCALAPPDATA") or os.getenv("APPDATA")
+        if local_app_data:
+            return Path(local_app_data) / "Space" / "data"
+    return BASE_DIR / "data"
+
+
+# Load .env from backend/ or executable folder first, then project root if present.
 load_dotenv(BACKEND_DIR / ".env")
 load_dotenv(BASE_DIR / ".env")
+if IS_FROZEN:
+    load_dotenv(_default_data_dir() / ".env")
 
 
 class Settings:
@@ -23,7 +36,7 @@ class Settings:
     host: str = os.getenv("SPACE_HOST", "127.0.0.1")
     port: int = int(os.getenv("SPACE_PORT", "8742"))
 
-    data_dir: Path = Path(os.getenv("SPACE_DATA_DIR", BASE_DIR / "data"))
+    data_dir: Path = Path(os.getenv("SPACE_DATA_DIR", _default_data_dir()))
     db_path: Path = Path(os.getenv("SPACE_DB_PATH", data_dir / "library.db"))
     media_dir: Path = Path(os.getenv("SPACE_MEDIA_DIR", data_dir / "media"))
     backups_dir: Path = Path(os.getenv("SPACE_BACKUPS_DIR", data_dir / "backups"))

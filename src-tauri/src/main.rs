@@ -67,36 +67,60 @@ fn find_project_root() -> Option<PathBuf> {
     None
 }
 
+fn find_bundled_backend() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    for candidate in [
+        dir.join("space-backend.exe"),
+        dir.join("resources").join("space-backend.exe"),
+    ] {
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 fn spawn_backend_sidecar() -> Option<Child> {
     if is_backend_reachable() {
         return None;
     }
 
-    let root = find_project_root()?;
-    let venv_pythonw = root.join("backend").join(".venv").join("Scripts").join("pythonw.exe");
-    let venv_python = root.join("backend").join(".venv").join("Scripts").join("python.exe");
-    let python_bin: PathBuf = if venv_pythonw.is_file() {
-        venv_pythonw
-    } else if venv_python.is_file() {
-        venv_python
+    let mut cmd = if let Some(bundled_bin) = find_bundled_backend() {
+        let mut c = Command::new(&bundled_bin);
+        if let Some(parent) = bundled_bin.parent() {
+            c.current_dir(parent);
+        }
+        c
     } else {
-        PathBuf::from("python")
+        let root = find_project_root()?;
+        let venv_pythonw = root.join("backend").join(".venv").join("Scripts").join("pythonw.exe");
+        let venv_python = root.join("backend").join(".venv").join("Scripts").join("python.exe");
+        let python_bin: PathBuf = if venv_pythonw.is_file() {
+            venv_pythonw
+        } else if venv_python.is_file() {
+            venv_python
+        } else {
+            PathBuf::from("python")
+        };
+
+        let mut c = Command::new(&python_bin);
+        c.args([
+            "-m",
+            "uvicorn",
+            "backend.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8742",
+        ])
+        .current_dir(&root);
+        c
     };
 
-    let mut cmd = Command::new(&python_bin);
-    cmd.args([
-        "-m",
-        "uvicorn",
-        "backend.main:app",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8742",
-    ])
-    .current_dir(&root)
-    .stdin(Stdio::null())
-    .stdout(Stdio::null())
-    .stderr(Stdio::null());
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
 
     #[cfg(target_os = "windows")]
     cmd.creation_flags(CREATE_NO_WINDOW);
