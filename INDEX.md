@@ -31,7 +31,7 @@ Space | Tauri v2, React 19, Vite 6, Tailwind v4, FastAPI, SQLite | src/main.tsx,
 - src/components/GameCarousel.tsx — Curated Embla home carousel with 2:3 cards and All Games mosaic
 - src/components/AllGamesOverlay.tsx — Fullscreen library grid, filters, search, custom categories
 - src/components/GameDetailPage.tsx — Detail overlay with backups, sessions, Manage slide-over
-- src/components/RankingView.tsx — Drag-and-drop and keyboard S/A/B/C/Unranked tier board
+- src/components/RankingView.tsx — Drag-and-drop and keyboard S/A/B/C/Unranked tier board with intra-tier reordering
 - src/components/AddGameModal.tsx — Manual/scanned game creation with SteamGridDB picker
 - src/components/StoreImportModal.tsx — Steam and Epic Games library sync modal
 - src/components/BottomHints.tsx — Context-aware keyboard/gamepad control hints footer

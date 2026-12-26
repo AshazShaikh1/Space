@@ -59,6 +59,7 @@ class Game(Base):
     install_status: Mapped[str] = mapped_column(String(32), default="installed", nullable=False)
     completion_status: Mapped[str] = mapped_column(String(32), default="backlog", nullable=False)
     tier_rank: Mapped[str] = mapped_column(String(16), default="Unranked", nullable=False)
+    tier_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     platform: Mapped[str] = mapped_column(String(32), default="PC", nullable=False)
     launch_mode: Mapped[str] = mapped_column(String(16), default="auto", nullable=False)
     is_favorite: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -192,6 +193,8 @@ def init_db(target_engine: Engine | None = None) -> None:
             conn.execute(text("ALTER TABLE games ADD COLUMN launch_mode VARCHAR(16) NOT NULL DEFAULT 'auto'"))
         if "is_favorite" not in cols:
             conn.execute(text("ALTER TABLE games ADD COLUMN is_favorite BOOLEAN NOT NULL DEFAULT 0"))
+        if "tier_order" not in cols:
+            conn.execute(text("ALTER TABLE games ADD COLUMN tier_order INTEGER NOT NULL DEFAULT 0"))
 
 
 def get_db() -> Generator[Session, None, None]:

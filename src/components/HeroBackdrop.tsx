@@ -71,7 +71,11 @@ export function HeroBackdrop({ game, dimmed = false }: HeroBackdropProps) {
             <img
               src={readySrc}
               alt=""
-              className="h-full w-full object-cover object-center opacity-85"
+              className={`h-full w-full object-cover object-center transition-[filter,opacity] duration-300 ${
+                game?.install_status === "archived"
+                  ? "opacity-35 grayscale brightness-50"
+                  : "opacity-85"
+              }`}
               decoding="async"
             />
           ) : (

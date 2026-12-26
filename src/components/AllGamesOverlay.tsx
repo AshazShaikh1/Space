@@ -895,6 +895,8 @@ export function AllGamesOverlay({
                         className={`group relative overflow-hidden rounded-lg bg-[#0B0D12] transition-transform duration-150 ${
                           isSelected
                             ? "-translate-y-1 ring-[1.5px] ring-white shadow-[0_14px_36px_rgba(255,255,255,0.16)]"
+                            : !isInstalled
+                            ? "ring-1 ring-white/[0.06] hover:-translate-y-1 hover:ring-white/25"
                             : "ring-1 ring-white/10 hover:-translate-y-1 hover:ring-white/35"
                         }`}
                       >
@@ -916,16 +918,32 @@ export function AllGamesOverlay({
                               alt={game.title}
                               loading="lazy"
                               decoding="async"
-                              className="h-full w-full object-cover"
+                              className={`h-full w-full object-cover transition-[filter,opacity] duration-200 ${
+                                !isInstalled
+                                  ? "grayscale brightness-[0.32] contrast-[0.95] group-hover:brightness-[0.42]"
+                                  : ""
+                              }`}
                             />
                           ) : (
-                            <div className="flex h-full w-full flex-col justify-end bg-gradient-to-br from-zinc-800 via-zinc-900 to-[#07080B] p-4">
+                            <div
+                              className={`flex h-full w-full flex-col justify-end bg-gradient-to-br from-zinc-800 via-zinc-900 to-[#07080B] p-4 ${
+                                !isInstalled ? "opacity-45 grayscale" : ""
+                              }`}
+                            >
                               <p className="line-clamp-3 text-base font-light text-white">{game.title}</p>
                             </div>
                           )}
 
-                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3 pt-8">
-                            <p className="truncate text-sm font-light tracking-wide text-white">
+                          {!isInstalled && (
+                            <div className="pointer-events-none absolute inset-0 bg-black/35" />
+                          )}
+
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent p-3 pt-8">
+                            <p
+                              className={`truncate text-sm font-light tracking-wide ${
+                                !isInstalled ? "text-white/50" : "text-white"
+                              }`}
+                            >
                               {game.title}
                             </p>
                           </div>
@@ -996,7 +1014,7 @@ export function AllGamesOverlay({
                             </button>
                           )
                         ) : (
-                          <span className="pointer-events-none absolute left-2.5 top-2.5 rounded bg-black/70 px-2 py-0.5 text-[11px] font-light uppercase tracking-wider text-white/70">
+                          <span className="pointer-events-none absolute left-2.5 top-2.5 rounded border border-white/15 bg-black/85 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white/60">
                             Uninstalled
                           </span>
                         )}

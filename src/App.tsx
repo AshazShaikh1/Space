@@ -450,22 +450,37 @@ export function App() {
     [notify]
   );
 
-  const handleMoveTier = useCallback(
-    async (gameId: number, tier: TierRank) => {
-      const previous = games.find((g) => g.id === gameId)?.tier_rank;
-      setGames((prev) => prev.map((g) => (g.id === gameId ? { ...g, tier_rank: tier } : g)));
+  const handleReorderTier = useCallback(
+    async (tier: TierRank, orderedIds: number[]) => {
+      const prevGames = games;
+      const orderIndex = new Map(orderedIds.map((id, idx) => [id, idx]));
+      setGames((prev) =>
+        prev.map((g) => {
+          const nextIdx = orderIndex.get(g.id);
+          if (nextIdx === undefined) return g;
+          return { ...g, tier_rank: tier, tier_order: nextIdx };
+        })
+      );
       try {
-        await api.updateGame(gameId, { tier_rank: tier });
+        await api.reorderTier(tier, orderedIds);
       } catch (err) {
-        if (previous) {
-          setGames((prev) =>
-            prev.map((g) => (g.id === gameId ? { ...g, tier_rank: previous } : g))
-          );
-        }
-        notify("Failed to save rank", (err as Error).message, "error");
+        setGames(prevGames);
+        notify("Failed to save rank order", (err as Error).message, "error");
       }
     },
     [games, notify]
+  );
+
+  const handleMoveTier = useCallback(
+    async (gameId: number, tier: TierRank) => {
+      const targetIds = games
+        .filter((g) => g.tier_rank === tier && g.id !== gameId)
+        .sort((a, b) => (a.tier_order ?? 0) - (b.tier_order ?? 0))
+        .map((g) => g.id);
+      targetIds.push(gameId);
+      await handleReorderTier(tier, targetIds);
+    },
+    [games, handleReorderTier]
   );
 
   const toggleSearch = useCallback(() => {
@@ -794,6 +809,7 @@ export function App() {
                   focusZone !== "top"
                 }
                 onMoveTier={(id, tier) => void handleMoveTier(id, tier)}
+                onReorderTier={(tier, orderedIds) => void handleReorderTier(tier, orderedIds)}
                 onOpenDetails={(g) => setDetailGameId(g.id)}
                 onBoundaryUp={() => {
                   setTopFocusIdx(2);

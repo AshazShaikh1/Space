@@ -48,6 +48,7 @@ export interface Game {
   install_status: InstallStatus;
   completion_status: CompletionStatus;
   tier_rank: TierRank;
+  tier_order: number;
   platform: PlatformType;
   launch_mode: LaunchMode;
   is_favorite: boolean;
@@ -74,6 +75,7 @@ export interface GameCreatePayload {
   install_status?: InstallStatus;
   completion_status?: CompletionStatus;
   tier_rank?: TierRank;
+  tier_order?: number;
   platform?: PlatformType;
   launch_mode?: LaunchMode;
   is_favorite?: boolean;
@@ -283,6 +285,12 @@ export const api = {
     request<Game>(`/api/games/${id}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+
+  reorderTier: (tierRank: TierRank, gameIds: number[]) =>
+    request<{ status: string; updated_count: number }>("/api/games/reorder-tier", {
+      method: "POST",
+      body: JSON.stringify({ tier_rank: tierRank, game_ids: gameIds }),
     }),
 
   deleteGame: (id: number) =>

@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragEndEvent,
+  DragOverEvent,
   DragOverlay,
   DragStartEvent,
   PointerSensor,
@@ -22,6 +23,7 @@ interface RankingViewProps {
   games: Game[];
   keyboardActive: boolean;
   onMoveTier: (gameId: number, tier: TierRank) => void;
+  onReorderTier: (tier: TierRank, orderedIds: number[]) => void;
   onOpenDetails: (game: Game) => void;
   onBoundaryUp?: () => void;
 }
@@ -53,9 +55,22 @@ const TIER_CONFIG: Array<{
   },
 ];
 
+function sortTierGames(list: Game[]): Game[] {
+  return [...list].sort((a, b) => {
+    const ao = a.tier_order ?? 0;
+    const bo = b.tier_order ?? 0;
+    if (ao !== bo) return ao - bo;
+    const at = a.last_played_at ? Date.parse(a.last_played_at) : 0;
+    const bt = b.last_played_at ? Date.parse(b.last_played_at) : 0;
+    if (bt !== at) return bt - at;
+    return a.title.localeCompare(b.title);
+  });
+}
+
 function RankingPosterCard({
   game,
   isFocused = false,
+  dropIndicator = false,
   onFocus,
   onOpenDetails,
   onButtonRef,
@@ -63,18 +78,25 @@ function RankingPosterCard({
 }: {
   game: Game;
   isFocused?: boolean;
+  dropIndicator?: boolean;
   onFocus?: () => void;
   onOpenDetails?: (game: Game) => void;
   onButtonRef?: (el: HTMLButtonElement | null) => void;
   isOverlay?: boolean;
 }) {
   const coverSrc = mediaUrl(game.assets?.cover_url);
+  const isInstalled = game.install_status === "installed";
 
   if (isOverlay) {
     return (
       <div className="h-[138px] w-[92px] scale-105 overflow-hidden rounded-lg bg-[#0B0D12] shadow-[0_24px_48px_rgba(0,0,0,0.85)] ring-[1.5px] ring-white">
         {coverSrc ? (
-          <img src={coverSrc} alt={game.title} className="h-full w-full object-cover" draggable={false} />
+          <img
+            src={coverSrc}
+            alt={game.title}
+            className={`h-full w-full object-cover ${!isInstalled ? "grayscale brightness-[0.35]" : ""}`}
+            draggable={false}
+          />
         ) : (
           <div className="flex h-full items-end bg-gradient-to-br from-zinc-800 to-[#07080B] p-2.5">
             <span className="line-clamp-3 text-xs font-light text-white">{game.title}</span>
@@ -88,6 +110,7 @@ function RankingPosterCard({
     <DraggableGamePoster
       game={game}
       isFocused={isFocused}
+      dropIndicator={dropIndicator}
       onFocus={onFocus}
       onOpenDetails={onOpenDetails}
       onButtonRef={onButtonRef}
@@ -98,22 +121,36 @@ function RankingPosterCard({
 const DraggableGamePoster = memo(function DraggableGamePoster({
   game,
   isFocused,
+  dropIndicator,
   onFocus,
   onOpenDetails,
   onButtonRef,
 }: {
   game: Game;
   isFocused: boolean;
+  dropIndicator: boolean;
   onFocus?: () => void;
   onOpenDetails?: (game: Game) => void;
   onButtonRef?: (el: HTMLButtonElement | null) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setDragRef,
+    transform,
+    isDragging,
+  } = useDraggable({
     id: `game-${game.id}`,
-    data: { game },
+    data: { game, kind: "game" },
+  });
+
+  const { setNodeRef: setDropRef } = useDroppable({
+    id: `slot-${game.id}`,
+    data: { game, kind: "slot" },
   });
 
   const coverSrc = mediaUrl(game.assets?.cover_url);
+  const isInstalled = game.install_status === "installed";
   const style = transform
     ? {
         transform: CSS.Translate.toString(transform),
@@ -121,52 +158,72 @@ const DraggableGamePoster = memo(function DraggableGamePoster({
     : undefined;
 
   return (
-    <button
-      ref={(el) => {
-        setNodeRef(el);
-        onButtonRef?.(el);
-      }}
-      type="button"
-      style={{
-        ...style,
-        contentVisibility: "auto",
-        containIntrinsicSize: "88px 132px",
-      }}
-      {...listeners}
-      {...attributes}
-      onClick={() => {
-        onFocus?.();
-        if (!isDragging) onOpenDetails?.(game);
-      }}
-      title={game.title}
-      className={`group relative h-[132px] w-[88px] shrink-0 cursor-grab overflow-hidden rounded-lg bg-[#0B0D12] text-left transition-shadow active:cursor-grabbing ${
-        isDragging
-          ? "opacity-25 ring-1 ring-white/20"
-          : isFocused
-          ? "ring-[1.5px] ring-white shadow-[0_12px_30px_rgba(255,255,255,0.18)]"
-          : "ring-1 ring-white/12 hover:ring-white/75"
-      }`}
-    >
-      {coverSrc ? (
-        <img
-          src={coverSrc}
-          alt={game.title}
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          className="h-full w-full select-none object-cover"
+    <div className="relative shrink-0">
+      {dropIndicator && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-2 top-1 bottom-1 z-20 w-[3px] rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.85)]"
         />
-      ) : (
-        <div className="flex h-full w-full items-end bg-gradient-to-br from-zinc-800 via-zinc-900 to-[#07080B] p-2.5">
-          <span className="line-clamp-3 text-xs font-light leading-tight text-white">
-            {game.title}
-          </span>
-        </div>
       )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-2 pb-1.5 pt-5 opacity-0 transition-opacity group-hover:opacity-100">
-        <p className="truncate text-xs font-light text-white">{game.title}</p>
-      </div>
-    </button>
+      <button
+        ref={(el) => {
+          setDragRef(el);
+          setDropRef(el);
+          onButtonRef?.(el);
+        }}
+        type="button"
+        style={{
+          ...style,
+          contentVisibility: "auto",
+          containIntrinsicSize: "88px 132px",
+        }}
+        {...listeners}
+        {...attributes}
+        onClick={() => {
+          onFocus?.();
+          if (!isDragging) onOpenDetails?.(game);
+        }}
+        title={isInstalled ? game.title : `${game.title} (Uninstalled)`}
+        className={`group relative h-[132px] w-[88px] shrink-0 cursor-grab overflow-hidden rounded-lg bg-[#0B0D12] text-left transition-shadow active:cursor-grabbing ${
+          isDragging
+            ? "opacity-25 ring-1 ring-white/20"
+            : isFocused
+            ? "ring-[1.5px] ring-white shadow-[0_12px_30px_rgba(255,255,255,0.18)]"
+            : !isInstalled
+            ? "ring-1 ring-white/[0.06] hover:ring-white/30"
+            : "ring-1 ring-white/12 hover:ring-white/75"
+        }`}
+      >
+        {coverSrc ? (
+          <img
+            src={coverSrc}
+            alt={game.title}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className={`h-full w-full select-none object-cover transition-[filter,opacity] duration-150 ${
+              !isInstalled ? "grayscale brightness-[0.32] contrast-[0.95]" : ""
+            }`}
+          />
+        ) : (
+          <div
+            className={`flex h-full w-full items-end bg-gradient-to-br from-zinc-800 via-zinc-900 to-[#07080B] p-2.5 ${
+              !isInstalled ? "opacity-45 grayscale" : ""
+            }`}
+          >
+            <span className="line-clamp-3 text-xs font-light leading-tight text-white">
+              {game.title}
+            </span>
+          </div>
+        )}
+        {!isInstalled && <div className="pointer-events-none absolute inset-0 bg-black/35" />}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-2 pb-1.5 pt-5 opacity-0 transition-opacity group-hover:opacity-100">
+          <p className={`truncate text-xs font-light ${!isInstalled ? "text-white/55" : "text-white"}`}>
+            {game.title}
+          </p>
+        </div>
+      </button>
+    </div>
   );
 });
 
@@ -181,7 +238,7 @@ function TierDropZone({
   children: React.ReactNode;
   className?: string;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+  const { setNodeRef, isOver } = useDroppable({ id, data: { kind: "tier", tier: id } });
 
   return (
     <div
@@ -197,18 +254,27 @@ export function RankingView({
   games,
   keyboardActive,
   onMoveTier,
+  onReorderTier,
   onOpenDetails,
   onBoundaryUp,
 }: RankingViewProps) {
   const [activeGame, setActiveGame] = useState<Game | null>(null);
+  const [overGameId, setOverGameId] = useState<number | null>(null);
   const [focusedGameId, setFocusedGameId] = useState<number | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const cardRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
-  const orderedGames = useMemo(() => {
-    const order: TierRank[] = ["S", "A", "B", "C", "Unranked"];
-    return order.flatMap((tier) => games.filter((g) => g.tier_rank === tier));
+  const gamesByTier = useMemo(() => {
+    const map = new Map<TierRank, Game[]>();
+    for (const tier of TIER_ORDER) {
+      map.set(tier, sortTierGames(games.filter((g) => g.tier_rank === tier)));
+    }
+    return map;
   }, [games]);
+
+  const orderedGames = useMemo(() => {
+    return TIER_ORDER.flatMap((tier) => gamesByTier.get(tier) ?? []);
+  }, [gamesByTier]);
 
   useEffect(() => {
     if (orderedGames.length === 0) {
@@ -228,6 +294,18 @@ export function RankingView({
       inline: "nearest",
     });
   }, [keyboardActive, focusedGameId]);
+
+  const moveFocusedWithinTier = (delta: -1 | 1) => {
+    const current = orderedGames.find((g) => g.id === focusedGameId);
+    if (!current) return;
+    const tierList = gamesByTier.get(current.tier_rank as TierRank) ?? [];
+    const idx = tierList.findIndex((g) => g.id === current.id);
+    const nextIdx = idx + delta;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= tierList.length) return;
+    const nextOrder = tierList.map((g) => g.id);
+    [nextOrder[idx], nextOrder[nextIdx]] = [nextOrder[nextIdx], nextOrder[idx]];
+    onReorderTier(current.tier_rank as TierRank, nextOrder);
+  };
 
   useEffect(() => {
     if (!keyboardActive) return;
@@ -254,6 +332,17 @@ export function RankingView({
         el: cardRefs.current.get(g.id) ?? null,
       }));
       const currentEl = cardRefs.current.get(current.id) ?? null;
+
+      if ((e.shiftKey && e.key === "ArrowLeft") || e.key === "[") {
+        e.preventDefault();
+        moveFocusedWithinTier(-1);
+        return;
+      }
+      if ((e.shiftKey && e.key === "ArrowRight") || e.key === "]") {
+        e.preventDefault();
+        moveFocusedWithinTier(1);
+        return;
+      }
 
       if (e.key === "ArrowRight") {
         e.preventDefault();
@@ -318,7 +407,7 @@ export function RankingView({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [keyboardActive, orderedGames, focusedGameId, onMoveTier, onOpenDetails, onBoundaryUp]);
+  }, [keyboardActive, orderedGames, gamesByTier, focusedGameId, onMoveTier, onReorderTier, onOpenDetails, onBoundaryUp]);
 
   const moveFocusedSpatial = (direction: "left" | "right" | "up" | "down") => {
     if (orderedGames.length === 0) {
@@ -351,7 +440,7 @@ export function RankingView({
   const shiftFocusedTier = (delta: -1 | 1) => {
     const current = orderedGames.find((g) => g.id === focusedGameId) ?? orderedGames[0];
     if (!current) return;
-    const curTierIdx = TIER_ORDER.indexOf(current.tier_rank);
+    const curTierIdx = TIER_ORDER.indexOf(current.tier_rank as TierRank);
     const nextIdx = Math.max(0, Math.min(TIER_ORDER.length - 1, curTierIdx + delta));
     const nextTier = TIER_ORDER[nextIdx];
     if (nextTier !== current.tier_rank) {
@@ -373,6 +462,8 @@ export function RankingView({
       const current = orderedGames.find((g) => g.id === focusedGameId);
       if (current) onOpenDetails(current);
     },
+    onPrevFilter: () => moveFocusedWithinTier(-1),
+    onNextFilter: () => moveFocusedWithinTier(1),
     onPrevTrigger: () => shiftFocusedTier(-1),
     onNextTrigger: () => shiftFocusedTier(1),
     onScrollY: (delta) => {
@@ -389,21 +480,52 @@ export function RankingView({
   const handleDragStart = (event: DragStartEvent) => {
     const game = event.active.data.current?.game as Game | undefined;
     setActiveGame(game ?? null);
+    setOverGameId(null);
+  };
+
+  const handleDragOver = (event: DragOverEvent) => {
+    const overData = event.over?.data.current as { kind?: string; game?: Game } | undefined;
+    if (overData?.kind === "slot" && overData.game) {
+      const draggedId = (event.active.data.current?.game as Game | undefined)?.id;
+      setOverGameId(overData.game.id === draggedId ? null : overData.game.id);
+    } else {
+      setOverGameId(null);
+    }
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveGame(null);
+    setOverGameId(null);
     const { active, over } = event;
     if (!over) return;
 
-    const game = active.data.current?.game as Game | undefined;
-    const targetTier = over.id as TierRank;
-    if (!game || game.tier_rank === targetTier) return;
+    const dragged = active.data.current?.game as Game | undefined;
+    if (!dragged) return;
 
-    onMoveTier(game.id, targetTier);
+    const overData = over.data.current as { kind?: string; game?: Game; tier?: TierRank } | undefined;
+
+    if (overData?.kind === "slot" && overData.game) {
+      const targetGame = overData.game;
+      if (targetGame.id === dragged.id) return;
+
+      const targetTier = targetGame.tier_rank as TierRank;
+      const baseList = (gamesByTier.get(targetTier) ?? []).filter((g) => g.id !== dragged.id);
+      const insertIdx = baseList.findIndex((g) => g.id === targetGame.id);
+      if (insertIdx < 0) return;
+      baseList.splice(insertIdx, 0, dragged);
+      onReorderTier(
+        targetTier,
+        baseList.map((g) => g.id)
+      );
+      return;
+    }
+
+    const targetTier = (overData?.tier ?? over.id) as TierRank;
+    if (dragged.tier_rank === targetTier) return;
+    onMoveTier(dragged.id, targetTier);
   };
 
-  const unrankedGames = games.filter((g) => g.tier_rank === "Unranked");
+  const unrankedGames = gamesByTier.get("Unranked") ?? [];
 
   return (
     <section
@@ -415,12 +537,16 @@ export function RankingView({
         sensors={sensors}
         collisionDetection={pointerWithin}
         onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveGame(null)}
+        onDragCancel={() => {
+          setActiveGame(null);
+          setOverGameId(null);
+        }}
       >
         <div className="flex flex-col">
           {TIER_CONFIG.map(({ tier, labelClass, dropActiveClass }) => {
-            const tierGames = games.filter((g) => g.tier_rank === tier);
+            const tierGames = gamesByTier.get(tier) ?? [];
             return (
               <TierDropZone
                 key={tier}
@@ -441,6 +567,7 @@ export function RankingView({
                         key={game.id}
                         game={game}
                         isFocused={keyboardActive && focusedGameId === game.id}
+                        dropIndicator={overGameId === game.id}
                         onFocus={() => setFocusedGameId(game.id)}
                         onOpenDetails={onOpenDetails}
                         onButtonRef={(el) => {
@@ -465,7 +592,7 @@ export function RankingView({
                 Unranked ({unrankedGames.length})
               </span>
               <span className="text-xs font-light text-white/35">
-                Drag or press S / A / B / C / U
+                Drag to rank or reorder · Shift + ← → to nudge · S / A / B / C / U
               </span>
             </div>
 
@@ -482,6 +609,7 @@ export function RankingView({
                     key={game.id}
                     game={game}
                     isFocused={keyboardActive && focusedGameId === game.id}
+                    dropIndicator={overGameId === game.id}
                     onFocus={() => setFocusedGameId(game.id)}
                     onOpenDetails={onOpenDetails}
                     onButtonRef={(el) => {

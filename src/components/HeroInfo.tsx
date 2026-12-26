@@ -108,10 +108,16 @@ export function HeroInfo({
             <img
               src={logoSrc}
               alt={game.title}
-              className="mb-4 max-h-32 max-w-[360px] object-contain object-left drop-shadow-[0_10px_28px_rgba(0,0,0,0.85)] md:max-h-36 md:max-w-[420px]"
+              className={`mb-4 max-h-32 max-w-[360px] object-contain object-left drop-shadow-[0_10px_28px_rgba(0,0,0,0.85)] transition-[filter,opacity] duration-200 md:max-h-36 md:max-w-[420px] ${
+                !isInstalled ? "opacity-55 grayscale" : ""
+              }`}
             />
           ) : (
-            <h1 className="mb-3.5 text-4xl font-light tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] md:text-6xl">
+            <h1
+              className={`mb-3.5 text-4xl font-light tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] md:text-6xl ${
+                !isInstalled ? "text-white/50" : "text-white"
+              }`}
+            >
               {game.title}
             </h1>
           )}

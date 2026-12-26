@@ -797,3 +797,36 @@ def test_steam_local_manifest_import_skips_redistributables(
     launch_res = client.post(f"/api/games/{game['id']}/launch")
     assert launch_res.status_code == 200
     assert launch_res.json()["pid"] == 0
+
+
+def test_reorder_tier_persists_positions(isolated_env) -> None:
+    client, _cfg = isolated_env
+    g1 = client.post(
+        "/api/games",
+        json={"title": "Game One", "exe_path": "C:/Games/One/one.exe", "tier_rank": "S", "auto_fetch_art": False},
+    ).json()
+    g2 = client.post(
+        "/api/games",
+        json={"title": "Game Two", "exe_path": "C:/Games/Two/two.exe", "tier_rank": "S", "auto_fetch_art": False},
+    ).json()
+    g3 = client.post(
+        "/api/games",
+        json={"title": "Game Three", "exe_path": "C:/Games/Three/three.exe", "tier_rank": "A", "auto_fetch_art": False},
+    ).json()
+
+    # Move g3 into S tier at position 1 (between g1 and g2)
+    res = client.post(
+        "/api/games/reorder-tier",
+        json={"tier_rank": "S", "game_ids": [g1["id"], g3["id"], g2["id"]]},
+    )
+    assert res.status_code == 200
+    assert res.json()["updated_count"] == 3
+
+    by_id = {g["id"]: g for g in client.get("/api/games").json()}
+    assert by_id[g1["id"]]["tier_rank"] == "S"
+    assert by_id[g1["id"]]["tier_order"] == 0
+    assert by_id[g3["id"]]["tier_rank"] == "S"
+    assert by_id[g3["id"]]["tier_order"] == 1
+    assert by_id[g2["id"]]["tier_rank"] == "S"
+    assert by_id[g2["id"]]["tier_order"] == 2
+

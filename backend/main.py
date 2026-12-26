@@ -55,6 +55,7 @@ from backend.schemas import (
     SteamImportRequest,
     StoreImportResponse,
     StoreStatusResponse,
+    TierReorderRequest,
 )
 from backend.scraper import MissingApiKeyError, ScraperError, SteamGridDBScraper
 from backend.store_import import (
@@ -105,6 +106,7 @@ def _serialize_game(game: Game) -> GameOut:
         install_status=game.install_status,
         completion_status=game.completion_status,
         tier_rank=game.tier_rank,
+        tier_order=game.tier_order,
         platform=game.platform,
         launch_mode=game.launch_mode,
         is_favorite=game.is_favorite,
@@ -313,6 +315,26 @@ def create_app() -> FastAPI:
         games = db.scalars(stmt).all()
         return [_serialize_game(g) for g in games]
 
+    @app.post("/api/games/reorder-tier", tags=["games"])
+    def reorder_tier_endpoint(payload: TierReorderRequest, db: Session = Depends(get_db)) -> dict[str, object]:
+        """Persist exact intra-tier game ordering (and move games into tier_rank if changed)."""
+        if not payload.game_ids:
+            return {"status": "ok", "updated_count": 0}
+        games_map = {
+            g.id: g
+            for g in db.scalars(select(Game).where(Game.id.in_(payload.game_ids))).all()
+        }
+        updated = 0
+        for idx, gid in enumerate(payload.game_ids):
+            game = games_map.get(gid)
+            if game is None:
+                continue
+            game.tier_rank = payload.tier_rank
+            game.tier_order = idx
+            updated += 1
+        db.commit()
+        return {"status": "ok", "updated_count": updated}
+
     @app.get("/api/games/{game_id}", response_model=GameDetailOut, tags=["games"])
     def get_game(game_id: int, db: Session = Depends(get_db)) -> GameDetailOut:
         """Return full game details, cached assets, play sessions, and save backups."""
@@ -364,6 +386,7 @@ def create_app() -> FastAPI:
             install_status=payload.install_status,
             completion_status=payload.completion_status,
             tier_rank=payload.tier_rank,
+            tier_order=payload.tier_order,
             platform=payload.platform,
             launch_mode=payload.launch_mode,
             is_favorite=payload.is_favorite,

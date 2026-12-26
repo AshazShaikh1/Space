@@ -78,6 +78,7 @@ class GameCreate(BaseModel):
     install_status: InstallStatus = "installed"
     completion_status: CompletionStatus = "backlog"
     tier_rank: TierRank = "Unranked"
+    tier_order: int = 0
     platform: PlatformType = "PC"
     launch_mode: LaunchMode = "auto"
     is_favorite: bool = False
@@ -104,6 +105,7 @@ class GameUpdate(BaseModel):
     install_status: InstallStatus | None = None
     completion_status: CompletionStatus | None = None
     tier_rank: TierRank | None = None
+    tier_order: int | None = None
     platform: PlatformType | None = None
     launch_mode: LaunchMode | None = None
     is_favorite: bool | None = None
@@ -131,6 +133,7 @@ class GameOut(BaseModel):
     install_status: str
     completion_status: str
     tier_rank: str
+    tier_order: int = 0
     platform: str
     launch_mode: str = "auto"
     is_favorite: bool = False
@@ -284,3 +287,10 @@ class StoreImportResponse(BaseModel):
     skipped_count: int
     titles: list[str] = []
     warning: str | None = None
+
+
+class TierReorderRequest(BaseModel):
+    """Payload to persist the exact position order of games inside a ranking tier."""
+
+    tier_rank: TierRank
+    game_ids: list[int]
