@@ -47,13 +47,7 @@ Your local library database, cached artwork, and save backups are stored in:
 ```
 
 > [!TIP]
-> Enable automatic cover, hero, and logo fetching from SteamGridDB by grabbing a free API key at [steamgriddb.com/profile/preferences/api](https://www.steamgriddb.com/profile/preferences/api).
->
-> Save it in `%LOCALAPPDATA%\Space\data\.env`:
->
-> ```env
-> STEAMGRIDDB_API_KEY=your_key
-> ```
+> Configure **multiple game folders** (across `C:\`, `D:\`, `E:\`, etc.), **Browse...** for files/folders, and add your free SteamGridDB API key from [steamgriddb.com/profile/preferences/api](https://www.steamgriddb.com/profile/preferences/api) directly inside the in-app **Settings** modal (top-right gear icon) — no manual `.env` editing required.
 
 ### One-Click From Source
 
@@ -138,9 +132,9 @@ Local manifests are detected from:
 
 #### Automatic Reinstall / Uninstall Detection
 
-Space scans the following sources on startup and every hour:
+Space scans the following sources on startup and every hour (or anytime via **Settings → Recheck Installed / Scan Folders Now**):
 
-- `SPACE_GAMES_DIR`, including nested multi-game collection folders and ROMs such as `Pokemon/`.
+- All configured **Game Folders** (auto-discovers existing `C:/D:/E:/F:\Games` & `XboxGames` on first run, including nested multi-game collection folders and ROMs such as `Pokemon/`).
 - Steam manifests.
 - Epic Games manifests.
 
@@ -247,8 +241,8 @@ pytest backend/tests/test_api.py -v
 Push a version tag:
 
 ```powershell
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 GitHub Actions (`.github/workflows/release.yml`) automatically:
@@ -336,7 +330,7 @@ Space/
 │   ├── eco_watcher.py    # Zero-VRAM background session watcher
 │   ├── save_detector.py  # Save folder heuristics & recursive PC/ROM scanner
 │   ├── scraper.py        # SteamGridDB v2 client & Pillow image downscaler
-│   └── tests/            # Pytest suite (17 tests)
+│   └── tests/            # Pytest suite (19 tests)
 │
 ├── scripts/
 │   └── setup.ps1         # One-click Windows environment setup script
@@ -345,7 +339,7 @@ Space/
 │
 ├── src/                  # React 19 + TypeScript frontend (Vite port 5173)
 │   ├── api/              # Typed API client & formatting helpers
-│   ├── components/       # HUD, Hero, Carousel, All Games, Details, Ranking, Modals
+│   ├── components/       # HUD, Hero, Carousel, All Games, Details, Ranking, Settings, Modals
 │   └── hooks/            # Keyboard & Gamepad navigation hooks
 │
 └── src-tauri/            # Tauri v2 config & Rust shell (auto-spawns backend)
