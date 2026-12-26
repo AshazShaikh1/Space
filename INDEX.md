@@ -1,0 +1,43 @@
+Space | Tauri v2, React 19, Vite 6, Tailwind v4, FastAPI, SQLite | src/main.tsx, backend/main.py, src-tauri/src/main.rs
+
+- index.html — Vite HTML shell loading src/main.tsx
+- package.json — Frontend deps and dev/build/tauri scripts
+- vite.config.ts — Vite dev server proxying /api and /media to 8742
+- tsconfig.json — TypeScript compiler config
+- backend/config.py — Env-backed Settings and data directory helper
+- backend/database.py — SQLAlchemy ORM models, WAL SQLite engine, column migrations
+- backend/schemas.py — Pydantic API request/response schemas and Literal enums
+- backend/main.py — FastAPI app, REST endpoints, static /media mount, lifespan
+- backend/launcher.py — Game launcher, ROM/shortcut/Java resolver, process watcher, backups
+- backend/eco_watcher.py — Detached stdlib Win32 watcher for Zero-VRAM teardown mode
+- backend/startup_watcher.py — Windows login watcher tracking externally launched games
+- backend/auto_sync.py — Background folder sync and periodic local/Steam/Epic install-state check
+- backend/save_detector.py — FitGirl/emulator save heuristics and recursive C:\Games scanner
+- backend/scraper.py — SteamGridDB v2 async client and Pillow media downscaler
+- backend/store_import.py — Keyless local/public Steam and Epic (legendary) library importer
+- backend/requirements.txt — Python backend dependencies
+- backend/tests/test_api.py — Pytest integration/unit suite for backend API and launcher
+- src/main.tsx — React 19 entrypoint rendering App
+- src/index.css — Tailwind v4 import, theme vars, scrollbar utilities
+- src/App.tsx — Root state, routing, home slots, keyboard/gamepad wiring
+- src/api/client.ts — Typed fetch client, mediaUrl resolver, formatting helpers
+- src/utils/desktop.ts — Tauri window/fullscreen/relaunch IPC wrappers
+- src/utils/spatialNav.ts — DOM bounding-rect cardinal spatial navigation picker
+- src/hooks/useKeyboardNav.ts — Global keyboard shortcut and zone navigation hook
+- src/hooks/useGamepad.ts — Global gamepad hook with repeat, right-stick scroll, family detection
+- src/components/TopHud.tsx — Top nav tabs and inline expandable search input
+- src/components/HeroBackdrop.tsx — Full-bleed hero backdrop with settle debounce and obsidian fade
+- src/components/HeroInfo.tsx — Bottom-left hero logo/title, status line, and Play/Details pills
+- src/components/GameCarousel.tsx — Curated Embla home carousel with 2:3 cards and All Games mosaic
+- src/components/AllGamesOverlay.tsx — Fullscreen library grid, filters, search, custom categories
+- src/components/GameDetailPage.tsx — Detail overlay with backups, sessions, Manage slide-over
+- src/components/RankingView.tsx — Drag-and-drop and keyboard S/A/B/C/Unranked tier board
+- src/components/AddGameModal.tsx — Manual/scanned game creation with SteamGridDB picker
+- src/components/StoreImportModal.tsx — Steam and Epic Games library sync modal
+- src/components/BottomHints.tsx — Context-aware keyboard/gamepad control hints footer
+- src/components/ToastNotification.tsx — Top-right transient notification banner
+- src-tauri/Cargo.toml — Rust crate manifest for Tauri shell
+- src-tauri/build.rs — Tauri build script
+- src-tauri/tauri.conf.json — Tauri v2 window, dev/build, and bundle configuration
+- src-tauri/capabilities/default.json — Tauri permission capability manifest
+- src-tauri/src/main.rs — Tauri setup, uvicorn sidecar spawner, get_relaunch_info command

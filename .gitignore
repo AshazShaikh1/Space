@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & secrets
+.env
+*.env
+*.env.local
+tsconfig.tsbuildinfo
+
+# Space user data (database, cached artwork, save backups)
+data/
+
+# Frontend / Node / Tauri
+node_modules/
+dist/
+src-tauri/target/
