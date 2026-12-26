@@ -8,7 +8,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from backend.config import get_settings
+from backend.config import get_downloads_dirs, get_games_dirs, get_settings
 
 
 @dataclass
@@ -299,16 +299,19 @@ def _safe_walk_files(root: Path, max_depth: int = MAX_SCAN_DEPTH) -> list[Path]:
 
 
 def scan_local_directories() -> dict[str, list[dict[str, str]]]:
-    """Scan C:\\Games (installed games, including multi-game nested folders) and C:\\GameDownload."""
+    """Scan all configured local game directories (including nested folders) and download directories."""
     settings = get_settings()
     installed: list[dict[str, str]] = []
     downloads: list[dict[str, str]] = []
+    seen_installed_exes: set[str] = set()
 
-    if settings.games_dir.is_dir():
+    for games_dir in get_games_dirs(settings):
+        if not games_dir.is_dir():
+            continue
         try:
-            top_entries = sorted(settings.games_dir.iterdir(), key=lambda p: p.name.lower())
+            top_entries = sorted(games_dir.iterdir(), key=lambda p: p.name.lower())
         except OSError:
-            top_entries = []
+            continue
         for entry in top_entries:
             try:
                 if not entry.is_dir():
@@ -324,17 +327,20 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
                 continue
             best_top_exe = _pick_best_exe(top_exes, entry.name)
             if best_top_exe is not None:
-                save_info = detect_save_folder(str(best_top_exe), title=entry.name)
-                installed.append(
-                    {
-                        "name": entry.name,
-                        "path": str(entry),
-                        "suggested_exe": str(best_top_exe),
-                        "detected_save_path": save_info.detected_save_path or "",
-                        "emulator": save_info.emulator or "",
-                        "app_id": save_info.app_id or "",
-                    }
-                )
+                exe_key = str(best_top_exe).lower()
+                if exe_key not in seen_installed_exes:
+                    seen_installed_exes.add(exe_key)
+                    save_info = detect_save_folder(str(best_top_exe), title=entry.name)
+                    installed.append(
+                        {
+                            "name": entry.name,
+                            "path": str(entry),
+                            "suggested_exe": str(best_top_exe),
+                            "detected_save_path": save_info.detected_save_path or "",
+                            "emulator": save_info.emulator or "",
+                            "app_id": save_info.app_id or "",
+                        }
+                    )
                 continue
 
             # Discover nested ROMs (.gba/.gb/.gbc/.nds/zipped), shortcuts (.lnk), and nested PC game folders (.exe)
@@ -381,9 +387,10 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
 
                 if detected_kind:
                     key = str(sub).lower()
-                    if key in seen_nested:
+                    if key in seen_nested or key in seen_installed_exes:
                         continue
                     seen_nested.add(key)
+                    seen_installed_exes.add(key)
                     found_nested = True
                     clean_name = re.sub(r"\s*\([^)]*\)", "", sub.stem).replace("_", " ").strip()
                     clean_name = re.sub(r"\s+", " ", clean_name)
@@ -410,9 +417,10 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
                     continue
                 accepted_exe_dirs.append(exe_dir)
                 key = str(chosen).lower()
-                if key in seen_nested:
+                if key in seen_nested or key in seen_installed_exes:
                     continue
                 seen_nested.add(key)
+                seen_installed_exes.add(key)
                 found_nested = True
                 save_info = detect_save_folder(str(chosen), title=exe_dir.name)
                 installed.append(
@@ -440,16 +448,23 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
                     }
                 )
 
-    if settings.downloads_dir.is_dir():
+    seen_downloads: set[str] = set()
+    for dl_dir in get_downloads_dirs(settings):
+        if not dl_dir.is_dir():
+            continue
         try:
-            dl_entries = sorted(settings.downloads_dir.iterdir(), key=lambda p: p.name.lower())
+            dl_entries = sorted(dl_dir.iterdir(), key=lambda p: p.name.lower())
         except OSError:
-            dl_entries = []
+            continue
         for entry in dl_entries:
+            key = str(entry).lower()
+            if key in seen_downloads:
+                continue
             try:
                 is_dir = entry.is_dir()
             except OSError:
                 continue
+            seen_downloads.add(key)
             kind = "repack_folder" if is_dir else "torrent_file" if entry.suffix.lower() == ".torrent" else "file"
             downloads.append(
                 {

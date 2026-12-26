@@ -323,3 +323,45 @@ class TierReorderRequest(BaseModel):
 
     tier_rank: TierRank
     game_ids: list[int]
+
+
+class AppSettingsOut(BaseModel):
+    """Public-safe runtime settings exposed to the UI (secrets masked)."""
+
+    games_dirs: list[str]
+    downloads_dirs: list[str]
+    steamgriddb_api_key_configured: bool
+    steam_api_key_configured: bool
+    auto_sync_enabled: bool
+    install_check_interval_seconds: int
+
+
+class AppSettingsUpdate(BaseModel):
+    """Partial update payload for PATCH /api/settings."""
+
+    games_dirs: list[str] | None = None
+    downloads_dirs: list[str] | None = None
+    steamgriddb_api_key: str | None = None
+    steam_api_key: str | None = None
+    auto_sync_enabled: bool | None = None
+    install_check_interval_seconds: int | None = None
+
+    @field_validator("games_dirs", "downloads_dirs", mode="before")
+    @classmethod
+    def _clean_dirs(cls, value: object) -> object:
+        if isinstance(value, list):
+            return [_clean_path_input(str(v)) or "" for v in value]
+        return value
+
+
+class PickPathRequest(BaseModel):
+    """Request payload for opening a native OS file or folder picker."""
+
+    kind: Literal["file", "folder"] = "folder"
+    title: str = "Select path"
+
+
+class PickPathResponse(BaseModel):
+    """Selected filesystem path or null if cancelled."""
+
+    path: str | None = None

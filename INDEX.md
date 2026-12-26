@@ -33,7 +33,8 @@ Space | Tauri v2, React 19, Vite 6, Tailwind v4, FastAPI, SQLite | src/main.tsx,
 - src/components/AllGamesOverlay.tsx — Fullscreen library grid, filters, search, custom categories
 - src/components/GameDetailPage.tsx — Detail overlay with backups, sessions, Manage slide-over
 - src/components/RankingView.tsx — Drag-and-drop and keyboard S/A/B/C/Unranked tier board with intra-tier reordering
-- src/components/AddGameModal.tsx — Manual/scanned game creation with SteamGridDB picker
+- src/components/AddGameModal.tsx — Manual/scanned game creation with Browse picker and SteamGridDB
+- src/components/SettingsModal.tsx — Multi-folder library paths, SteamGridDB key, and manual scan/recheck modal
 - src/components/StoreImportModal.tsx — Steam and Epic Games library sync modal
 - src/components/BottomHints.tsx — Context-aware keyboard/gamepad control hints footer
 - src/components/ToastNotification.tsx — Top-right transient notification banner

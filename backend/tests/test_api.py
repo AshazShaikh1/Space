@@ -921,3 +921,37 @@ def test_input_hardening_and_safe_scanning(
     assert "too deep" not in names
 
 
+def test_settings_persistence_and_multi_folder_scan(isolated_env, tmp_path: Path) -> None:
+    from backend.save_detector import scan_local_directories
+
+    client, _cfg = isolated_env
+    dir_a = tmp_path / "DriveA_Games"
+    dir_b = tmp_path / "DriveB_Games"
+    (dir_a / "Alpha").mkdir(parents=True)
+    (dir_a / "Alpha" / "Alpha.exe").write_bytes(b"MZ")
+    (dir_b / "Beta").mkdir(parents=True)
+    (dir_b / "Beta" / "Beta.exe").write_bytes(b"MZ")
+
+    patch_res = client.patch(
+        "/api/settings",
+        json={
+            "games_dirs": [f'  "{dir_a}"  ', str(dir_b), str(dir_a)],
+            "downloads_dirs": [],
+            "steamgriddb_api_key": "test-sgdb-secret",
+        },
+    )
+    assert patch_res.status_code == 200
+    sbody = patch_res.json()
+    assert len(sbody["games_dirs"]) == 2
+    assert sbody["steamgriddb_api_key_configured"] is True
+    assert "test-sgdb-secret" not in str(sbody)
+
+    fetched = client.get("/api/settings").json()
+    assert fetched["games_dirs"] == [str(dir_a), str(dir_b)]
+
+    scan = scan_local_directories()
+    found = {i["name"] for i in scan["installed_folders"]}
+    assert {"Alpha", "Beta"}.issubset(found)
+
+
+

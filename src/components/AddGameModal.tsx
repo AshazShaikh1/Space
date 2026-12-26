@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { FolderSearch, Image as ImageIcon, Loader2, Plus, Search, Sparkles, X } from "lucide-react";
+import { FolderOpen, FolderSearch, Image as ImageIcon, Loader2, Plus, Search, Sparkles, X } from "lucide-react";
 import {
   DirectoryScanResponse,
   PlatformType,
@@ -116,6 +116,20 @@ export function AddGameModal({ open, onClose, onCreated, onNotify }: AddGameModa
     );
   };
 
+  const handleBrowsePath = async (kind: "file" | "folder", target: "exe" | "save") => {
+    try {
+      const res = await api.pickPath(
+        kind,
+        target === "exe" ? "Select Executable or ROM" : "Select Save Folder"
+      );
+      if (!res.path) return;
+      if (target === "exe") setExePath(res.path);
+      else setSaveFolder(res.path);
+    } catch (err) {
+      onNotify("Picker unavailable", (err as Error).message, "error");
+    }
+  };
+
   const handleDetectSave = async () => {
     try {
       const res = await api.detectSave(exePath, title);
@@ -227,12 +241,12 @@ export function AddGameModal({ open, onClose, onCreated, onNotify }: AddGameModa
               onSubmit={handleSubmit}
               className="custom-scroll flex-1 space-y-6 overflow-y-auto p-6"
             >
-              {/* Quick Scan from C:\Games */}
+              {/* Quick Scan from configured game folders */}
               <div className="border-b border-white/10 pb-5">
                 <div className="mb-2.5 flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-xs font-light uppercase tracking-[0.14em] text-white/55">
                     <FolderSearch className="h-3.5 w-3.5" />
-                    Detected in C:\Games
+                    Detected Game Folders
                   </span>
                   {scanning && <Loader2 className="h-3.5 w-3.5 animate-spin text-white/50" />}
                 </div>
@@ -262,8 +276,7 @@ export function AddGameModal({ open, onClose, onCreated, onNotify }: AddGameModa
 
                 {scanData && scanData.downloads.length > 0 && (
                   <p className="mt-3 text-xs font-light text-white/45">
-                    Waiting in <code className="font-mono-tech text-white/65">C:\GameDownload</code>:{" "}
-                    {scanData.downloads.map((d) => d.name).join(" • ")}
+                    Waiting in downloads: {scanData.downloads.map((d) => d.name).join(" • ")}
                   </p>
                 )}
               </div>
@@ -300,19 +313,29 @@ export function AddGameModal({ open, onClose, onCreated, onNotify }: AddGameModa
                   </select>
                 </label>
 
-                <label className="block sm:col-span-2">
-                  <span className="mb-1 block text-xs uppercase tracking-[0.14em] text-white/50">
-                    Executable / ROM Path *
-                  </span>
+                <div className="sm:col-span-2">
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="text-xs uppercase tracking-[0.14em] text-white/50">
+                      Executable / ROM Path *
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleBrowsePath("file", "exe")}
+                      className="flex cursor-pointer items-center gap-1 text-xs uppercase tracking-wider text-white/75 hover:text-white"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" />
+                      Browse...
+                    </button>
+                  </div>
                   <input
                     type="text"
                     required
                     value={exePath}
                     onChange={(e) => setExePath(e.target.value)}
-                    placeholder="C:\Games\CONTROL - Ultimate Edition\Control.exe"
+                    placeholder="D:\Games\CONTROL - Ultimate Edition\Control.exe"
                     className="font-mono-tech w-full border-b border-white/20 bg-transparent py-2 text-[13px] font-light text-white placeholder-white/25 focus:border-white focus:outline-none"
                   />
-                </label>
+                </div>
 
                 <label className="block">
                   <span className="mb-1 block text-xs uppercase tracking-[0.14em] text-white/50">
@@ -332,14 +355,24 @@ export function AddGameModal({ open, onClose, onCreated, onNotify }: AddGameModa
                     <span className="text-xs uppercase tracking-[0.14em] text-white/50">
                       Save Folder Path
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleDetectSave}
-                      className="flex cursor-pointer items-center gap-1 text-xs uppercase tracking-wider text-white/75 hover:text-white"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Auto-Detect
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => void handleBrowsePath("folder", "save")}
+                        className="flex cursor-pointer items-center gap-1 text-xs uppercase tracking-wider text-white/75 hover:text-white"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                        Browse...
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDetectSave}
+                        className="flex cursor-pointer items-center gap-1 text-xs uppercase tracking-wider text-white/75 hover:text-white"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Auto-Detect
+                      </button>
+                    </div>
                   </div>
                   <input
                     type="text"

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CloudDownload,
   FolderDown,
+  FolderOpen,
   Image as ImageIcon,
   Loader2,
   Play,
@@ -958,17 +959,34 @@ export function GameDetailPage({
                     </div>
 
                     {/* Paths */}
-                    <label className="block">
-                      <span className="mb-1 block text-xs uppercase tracking-[0.14em] text-white/50">
-                        Executable Path
-                      </span>
+                    <div>
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="text-xs uppercase tracking-[0.14em] text-white/50">
+                          Executable Path
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const res = await api.pickPath("file", "Select Executable or ROM");
+                              if (res.path) setExePath(res.path);
+                            } catch (err) {
+                              onNotify("Picker unavailable", (err as Error).message, "error");
+                            }
+                          }}
+                          className="flex cursor-pointer items-center gap-1 text-xs uppercase tracking-wider text-white/75 hover:text-white"
+                        >
+                          <FolderOpen className="h-3.5 w-3.5" />
+                          Browse...
+                        </button>
+                      </div>
                       <input
                         type="text"
                         value={exePath}
                         onChange={(e) => setExePath(e.target.value)}
                         className="font-mono-tech w-full border-b border-white/15 bg-transparent py-1.5 text-[13px] font-light text-white/90 focus:border-white/60 focus:outline-none"
                       />
-                    </label>
+                    </div>
 
                     <label className="block">
                       <span className="mb-1 block text-xs uppercase tracking-[0.14em] text-white/50">
@@ -988,14 +1006,31 @@ export function GameDetailPage({
                         <span className="text-xs uppercase tracking-[0.14em] text-white/50">
                           Save Folder
                         </span>
-                        <button
-                          type="button"
-                          onClick={handleAutoDetectSave}
-                          className="flex cursor-pointer items-center gap-1 text-xs uppercase tracking-wider text-white/75 hover:text-white"
-                        >
-                          <Sparkles className="h-3.5 w-3.5" />
-                          Auto-Detect
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const res = await api.pickPath("folder", "Select Save Folder");
+                                if (res.path) setSaveFolder(res.path);
+                              } catch (err) {
+                                onNotify("Picker unavailable", (err as Error).message, "error");
+                              }
+                            }}
+                            className="flex cursor-pointer items-center gap-1 text-xs uppercase tracking-wider text-white/75 hover:text-white"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5" />
+                            Browse...
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleAutoDetectSave}
+                            className="flex cursor-pointer items-center gap-1 text-xs uppercase tracking-wider text-white/75 hover:text-white"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Auto-Detect
+                          </button>
+                        </div>
                       </div>
                       <input
                         type="text"

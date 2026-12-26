@@ -22,7 +22,7 @@ from backend.auto_sync import (
     sync_library_once,
     sync_state,
 )
-from backend.config import ensure_data_dirs, get_settings
+from backend.config import ensure_data_dirs, get_downloads_dirs, get_games_dirs, get_settings, save_user_settings
 from backend.database import Category, Game, GameAsset, IgnoredPath, SaveBackup, get_db, init_db
 from backend.launcher import (
     BackupError,
@@ -36,6 +36,8 @@ from backend.launcher import (
 )
 from backend.save_detector import detect_save_folder, scan_local_directories
 from backend.schemas import (
+    AppSettingsOut,
+    AppSettingsUpdate,
     CategoryCreate,
     CategoryOut,
     CompletedSessionEventOut,
@@ -48,6 +50,8 @@ from backend.schemas import (
     GameUpdate,
     LaunchGameRequest,
     LaunchGameResponse,
+    PickPathRequest,
+    PickPathResponse,
     RestoreBackupResponse,
     SaveBackupOut,
     SaveDetectionResponse,
@@ -190,8 +194,66 @@ def create_app() -> FastAPI:
             "app": cfg.app_name,
             "api_key_configured": bool(cfg.steamgriddb_api_key),
             "games_dir": str(cfg.games_dir),
+            "games_dirs": [str(p) for p in get_games_dirs(cfg)],
             "downloads_dir": str(cfg.downloads_dir),
         }
+
+    def _serialize_settings(cfg) -> AppSettingsOut:
+        return AppSettingsOut(
+            games_dirs=[str(p) for p in get_games_dirs(cfg)],
+            downloads_dirs=[str(p) for p in get_downloads_dirs(cfg)],
+            steamgriddb_api_key_configured=bool(cfg.steamgriddb_api_key),
+            steam_api_key_configured=bool(cfg.steam_api_key),
+            auto_sync_enabled=bool(cfg.auto_sync_enabled),
+            install_check_interval_seconds=int(cfg.install_check_interval_seconds),
+        )
+
+    @app.get("/api/settings", response_model=AppSettingsOut, tags=["system"])
+    def get_settings_endpoint() -> AppSettingsOut:
+        """Return persisted Space settings with secrets masked."""
+        return _serialize_settings(get_settings())
+
+    @app.patch("/api/settings", response_model=AppSettingsOut, tags=["system"])
+    def update_settings_endpoint(payload: AppSettingsUpdate) -> AppSettingsOut:
+        """Save user settings to data/settings.json and apply them immediately."""
+        updates = payload.model_dump(exclude_unset=True)
+        cfg = save_user_settings(updates)
+        return _serialize_settings(cfg)
+
+    @app.post("/api/system/pick-path", response_model=PickPathResponse, tags=["system"])
+    def pick_path_endpoint(payload: PickPathRequest) -> PickPathResponse:
+        """Open a native OS file or folder chooser dialog and return the chosen path."""
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+        except ImportError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Native file picker unavailable on this Python build. Paste the path manually.",
+            ) from exc
+
+        try:
+            root = tk.Tk()
+            root.withdraw()
+            root.attributes("-topmost", True)
+            if payload.kind == "file":
+                selected = filedialog.askopenfilename(
+                    title=payload.title or "Select executable or ROM",
+                    filetypes=[
+                        ("Games & ROMs", "*.exe *.lnk *.jar *.bat *.cmd *.gba *.gb *.gbc *.nds *.iso *.gcz *.rvz *.zip"),
+                        ("All files", "*.*"),
+                    ],
+                )
+            else:
+                selected = filedialog.askdirectory(title=payload.title or "Select folder")
+            root.destroy()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Could not open file picker: {exc}",
+            ) from exc
+
+        return PickPathResponse(path=selected or None)
 
     @app.get("/api/system/detect-save", response_model=SaveDetectionResponse, tags=["system"])
     def detect_save_endpoint(

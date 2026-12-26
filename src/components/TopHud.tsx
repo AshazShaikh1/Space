@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { Search, X } from "lucide-react";
+import { Search, Settings, X } from "lucide-react";
 
 export type TopSection = "home" | "all" | "ranking";
 
@@ -19,6 +19,7 @@ interface TopHudProps {
   searchOpen: boolean;
   onSearchOpenChange: (open: boolean) => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
+  onOpenSettings?: () => void;
 }
 
 export function TopHud({
@@ -30,6 +31,7 @@ export function TopHud({
   searchOpen,
   onSearchOpenChange,
   searchInputRef,
+  onOpenSettings,
 }: TopHudProps) {
   const localInputRef = useRef<HTMLInputElement | null>(null);
   const inputRef = searchInputRef ?? localInputRef;
@@ -49,7 +51,7 @@ export function TopHud({
   const searchFocused = focusedIndex === SECTIONS.length;
 
   return (
-    <header className="relative z-20 flex items-center px-8 pt-6 md:px-14 md:pt-7">
+    <header className="relative z-20 flex items-center justify-between px-8 pt-6 md:px-14 md:pt-7">
       <nav aria-label="Library navigation" className="flex items-center gap-7">
         {SECTIONS.map((item, idx) => {
           const active = activeSection === item.id;
@@ -128,6 +130,18 @@ export function TopHud({
           </button>
         )}
       </nav>
+
+      {onOpenSettings && (
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          title="Settings"
+          aria-label="Open Settings"
+          className="cursor-pointer rounded-full p-2 text-white/40 transition-colors hover:bg-white/10 hover:text-white focus:outline-none"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+      )}
     </header>
   );
 }

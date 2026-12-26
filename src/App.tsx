@@ -9,6 +9,7 @@ import { GameDetailPage } from "./components/GameDetailPage";
 import { HeroBackdrop } from "./components/HeroBackdrop";
 import { HeroActionFocus, HeroInfo } from "./components/HeroInfo";
 import { RankingView } from "./components/RankingView";
+import { SettingsModal } from "./components/SettingsModal";
 import { StoreImportModal } from "./components/StoreImportModal";
 import { ToastItem, ToastNotification } from "./components/ToastNotification";
 import { TopHud, TopSection } from "./components/TopHud";
@@ -59,6 +60,7 @@ export function App() {
   const [detailGameId, setDetailGameId] = useState<number | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [storeImportOpen, setStoreImportOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [runningIds, setRunningIds] = useState<Set<number>>(new Set());
   const [launchingId, setLaunchingId] = useState<number | null>(null);
@@ -307,7 +309,7 @@ export function App() {
   const focusedHeroAction: HeroActionFocus =
     focusZone === "hero" ? heroActions[heroBtnIdx] ?? null : null;
 
-  const modalOpen = detailGameId !== null || addModalOpen || storeImportOpen;
+  const modalOpen = detailGameId !== null || addModalOpen || storeImportOpen || settingsOpen;
 
   const handleLaunch = useCallback(
     async (gameId: number) => {
@@ -782,6 +784,7 @@ export function App() {
           searchOpen={searchOpen}
           onSearchOpenChange={setSearchOpen}
           searchInputRef={searchInputRef}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         <AnimatePresence mode="wait">
@@ -920,6 +923,13 @@ export function App() {
             void loadGames();
             void loadCategories();
           }}
+          onNotify={notify}
+        />
+
+        <SettingsModal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          onSaved={() => void loadGames()}
           onNotify={notify}
         />
       </main>

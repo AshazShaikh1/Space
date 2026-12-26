@@ -216,6 +216,24 @@ export interface RecheckInstalledResponse {
   version: number;
 }
 
+export interface AppSettings {
+  games_dirs: string[];
+  downloads_dirs: string[];
+  steamgriddb_api_key_configured: boolean;
+  steam_api_key_configured: boolean;
+  auto_sync_enabled: boolean;
+  install_check_interval_seconds: number;
+}
+
+export interface AppSettingsUpdatePayload {
+  games_dirs?: string[];
+  downloads_dirs?: string[];
+  steamgriddb_api_key?: string;
+  steam_api_key?: string;
+  auto_sync_enabled?: boolean;
+  install_check_interval_seconds?: number;
+}
+
 const DIRECT_BACKEND = "http://127.0.0.1:8742";
 
 function resolveBase(): string {
@@ -407,6 +425,20 @@ export const api = {
     request<{ status: string }>("/api/system/open-url", {
       method: "POST",
       body: JSON.stringify({ url }),
+    }),
+
+  getSettings: () => request<AppSettings>("/api/settings"),
+
+  updateSettings: (payload: AppSettingsUpdatePayload) =>
+    request<AppSettings>("/api/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  pickPath: (kind: "file" | "folder", title?: string) =>
+    request<{ path: string | null }>("/api/system/pick-path", {
+      method: "POST",
+      body: JSON.stringify({ kind, title: title ?? (kind === "file" ? "Select executable or ROM" : "Select folder") }),
     }),
 };
 
