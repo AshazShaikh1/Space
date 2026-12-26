@@ -309,15 +309,66 @@ def scan_local_directories() -> dict[str, list[dict[str, str]]]:
         if not games_dir.is_dir():
             continue
         try:
-            top_entries = sorted(games_dir.iterdir(), key=lambda p: p.name.lower())
+            dir_items = sorted(games_dir.iterdir(), key=lambda p: p.name.lower())
         except OSError:
             continue
-        for entry in top_entries:
+
+        # Handle the case where the user added a single game folder directly (e.g. D:\Hades with Hades.exe inside)
+        root_exes: list[Path] = []
+        root_subdirs: list[Path] = []
+        for item in dir_items:
             try:
-                if not entry.is_dir():
-                    continue
+                if item.is_dir():
+                    root_subdirs.append(item)
+                elif item.is_file() and _is_valid_game_exe(item):
+                    root_exes.append(item)
+                elif item.is_file() and item.suffix.lower() in {".gba", ".gbc", ".gb", ".nds", ".lnk"}:
+                    if item.suffix.lower() == ".lnk" and "uninstall" in item.stem.lower():
+                        continue
+                    key = str(item).lower()
+                    if key in seen_installed_exes:
+                        continue
+                    seen_installed_exes.add(key)
+                    ext = item.suffix.lower()
+                    kind = "GBA" if ext in {".gba", ".gbc", ".gb"} else "NDS" if ext == ".nds" else "Shortcut"
+                    clean_name = re.sub(r"\s*\([^)]*\)", "", item.stem).replace("_", " ").strip()
+                    clean_name = re.sub(r"\s+", " ", clean_name)
+                    save_info = detect_save_folder(str(item), title=clean_name)
+                    installed.append(
+                        {
+                            "name": clean_name,
+                            "path": str(games_dir),
+                            "suggested_exe": str(item),
+                            "detected_save_path": save_info.detected_save_path or "",
+                            "emulator": save_info.emulator or kind,
+                            "app_id": save_info.app_id or "",
+                            "platform": "GBA" if kind == "GBA" else "Emulated" if kind == "NDS" else "PC",
+                        }
+                    )
             except OSError:
                 continue
+
+        if root_exes:
+            best_root_exe = _pick_best_exe(root_exes, games_dir.name)
+            if best_root_exe is not None:
+                exe_key = str(best_root_exe).lower()
+                if exe_key not in seen_installed_exes:
+                    seen_installed_exes.add(exe_key)
+                    save_info = detect_save_folder(str(best_root_exe), title=games_dir.name)
+                    installed.append(
+                        {
+                            "name": games_dir.name,
+                            "path": str(games_dir),
+                            "suggested_exe": str(best_root_exe),
+                            "detected_save_path": save_info.detected_save_path or "",
+                            "emulator": save_info.emulator or "",
+                            "app_id": save_info.app_id or "",
+                            "platform": "PC",
+                        }
+                    )
+                continue
+
+        for entry in root_subdirs:
             if entry.name.lower() in SKIP_DIR_NAMES or any(skip in entry.name.lower() for skip in ("minecraftserver", "backup")):
                 continue
 

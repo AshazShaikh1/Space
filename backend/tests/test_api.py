@@ -953,5 +953,14 @@ def test_settings_persistence_and_multi_folder_scan(isolated_env, tmp_path: Path
     found = {i["name"] for i in scan["installed_folders"]}
     assert {"Alpha", "Beta"}.issubset(found)
 
+    # Single-game folder added directly (exe right inside the configured root)
+    direct_game = tmp_path / "SoloGame"
+    direct_game.mkdir()
+    (direct_game / "SoloGame.exe").write_bytes(b"MZ")
+    client.patch("/api/settings", json={"games_dirs": [str(dir_a), str(dir_b), str(direct_game)]})
+    scan2 = scan_local_directories()
+    found2 = {i["name"] for i in scan2["installed_folders"]}
+    assert {"Alpha", "Beta", "SoloGame"}.issubset(found2)
+
 
 

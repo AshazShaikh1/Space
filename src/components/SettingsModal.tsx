@@ -18,6 +18,7 @@ export function SettingsModal({ open, onClose, onSaved, onNotify }: SettingsModa
   const [rechecking, setRechecking] = useState(false);
 
   const [gamesDirs, setGamesDirs] = useState<string[]>([]);
+  const [initialGamesDirs, setInitialGamesDirs] = useState<string[]>([]);
   const [downloadsDirs, setDownloadsDirs] = useState<string[]>([]);
   const [newGameDir, setNewGameDir] = useState("");
   const [newDownloadDir, setNewDownloadDir] = useState("");
@@ -26,6 +27,7 @@ export function SettingsModal({ open, onClose, onSaved, onNotify }: SettingsModa
 
   const applySettings = (s: AppSettings) => {
     setGamesDirs(s.games_dirs);
+    setInitialGamesDirs(s.games_dirs);
     setDownloadsDirs(s.downloads_dirs);
     setSgdbConfigured(s.steamgriddb_api_key_configured);
   };
@@ -86,16 +88,28 @@ export function SettingsModal({ open, onClose, onSaved, onNotify }: SettingsModa
     }
   };
 
+  const mergedDirs = (list: string[], pending: string) => {
+    const raw = pending.trim().replace(/^["']|["']$/g, "");
+    if (!raw) return list;
+    return list.some((p) => p.toLowerCase() === raw.toLowerCase()) ? list : [...list, raw];
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
+      const nextGamesDirs = mergedDirs(gamesDirs, newGameDir);
+      const nextDownloadsDirs = mergedDirs(downloadsDirs, newDownloadDir);
+      const dirsChanged =
+        nextGamesDirs.length !== initialGamesDirs.length ||
+        nextGamesDirs.some((d, i) => d.toLowerCase() !== (initialGamesDirs[i] ?? "").toLowerCase());
+
       const payload: {
         games_dirs: string[];
         downloads_dirs: string[];
         steamgriddb_api_key?: string;
       } = {
-        games_dirs: gamesDirs,
-        downloads_dirs: downloadsDirs,
+        games_dirs: nextGamesDirs,
+        downloads_dirs: nextDownloadsDirs,
       };
       if (sgdbKey.trim()) {
         payload.steamgriddb_api_key = sgdbKey.trim();
@@ -103,8 +117,22 @@ export function SettingsModal({ open, onClose, onSaved, onNotify }: SettingsModa
       const updated = await api.updateSettings(payload);
       applySettings(updated);
       setSgdbKey("");
-      onSaved();
-      onNotify("Settings Saved", `${updated.games_dirs.length} game folder(s) active`);
+      setNewGameDir("");
+      setNewDownloadDir("");
+
+      if (dirsChanged) {
+        const syncRes = await api.syncLibrary();
+        onSaved();
+        onNotify(
+          "Settings Saved",
+          syncRes.added.length > 0
+            ? `Added ${syncRes.added.length} new game(s) from ${updated.games_dirs.length} folder(s)`
+            : `Scanned ${updated.games_dirs.length} folder(s) — no new games found`
+        );
+      } else {
+        onSaved();
+        onNotify("Settings Saved", `${updated.games_dirs.length} game folder(s) active`);
+      }
       onClose();
     } catch (err) {
       onNotify("Failed to save settings", (err as Error).message, "error");
@@ -116,7 +144,13 @@ export function SettingsModal({ open, onClose, onSaved, onNotify }: SettingsModa
   const handleScanNow = async () => {
     setSyncing(true);
     try {
-      await api.updateSettings({ games_dirs: gamesDirs, downloads_dirs: downloadsDirs });
+      const nextGamesDirs = mergedDirs(gamesDirs, newGameDir);
+      const nextDownloadsDirs = mergedDirs(downloadsDirs, newDownloadDir);
+      setGamesDirs(nextGamesDirs);
+      setDownloadsDirs(nextDownloadsDirs);
+      setNewGameDir("");
+      setNewDownloadDir("");
+      await api.updateSettings({ games_dirs: nextGamesDirs, downloads_dirs: nextDownloadsDirs });
       const res = await api.syncLibrary();
       onSaved();
       onNotify(
@@ -133,7 +167,13 @@ export function SettingsModal({ open, onClose, onSaved, onNotify }: SettingsModa
   const handleRecheck = async () => {
     setRechecking(true);
     try {
-      await api.updateSettings({ games_dirs: gamesDirs, downloads_dirs: downloadsDirs });
+      const nextGamesDirs = mergedDirs(gamesDirs, newGameDir);
+      const nextDownloadsDirs = mergedDirs(downloadsDirs, newDownloadDir);
+      setGamesDirs(nextGamesDirs);
+      setDownloadsDirs(nextDownloadsDirs);
+      setNewGameDir("");
+      setNewDownloadDir("");
+      await api.updateSettings({ games_dirs: nextGamesDirs, downloads_dirs: nextDownloadsDirs });
       const res = await api.recheckInstalled();
       onSaved();
       onNotify(
