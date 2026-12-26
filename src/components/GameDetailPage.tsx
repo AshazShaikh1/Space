@@ -474,10 +474,10 @@ export function GameDetailPage({
                 src={heroSrc}
                 alt=""
                 initial={{ opacity: 0, scale: 1.03 }}
-                animate={{ opacity: detail?.install_status === "archived" ? 0.35 : 0.88, scale: 1 }}
+                animate={{ opacity: detail?.install_status === "archived" ? 0.65 : 0.88, scale: 1 }}
                 transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                 className={`h-full w-full object-cover object-center transition-[filter] duration-300 ${
-                  detail?.install_status === "archived" ? "grayscale brightness-50" : ""
+                  detail?.install_status === "archived" ? "grayscale-[55%] brightness-[0.75]" : ""
                 }`}
               />
             )}

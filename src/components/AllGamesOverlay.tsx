@@ -920,14 +920,14 @@ export function AllGamesOverlay({
                               decoding="async"
                               className={`h-full w-full object-cover transition-[filter,opacity] duration-200 ${
                                 !isInstalled
-                                  ? "grayscale brightness-[0.32] contrast-[0.95] group-hover:brightness-[0.42]"
+                                  ? "grayscale-[65%] brightness-[0.62] group-hover:grayscale-[35%] group-hover:brightness-[0.78]"
                                   : ""
                               }`}
                             />
                           ) : (
                             <div
                               className={`flex h-full w-full flex-col justify-end bg-gradient-to-br from-zinc-800 via-zinc-900 to-[#07080B] p-4 ${
-                                !isInstalled ? "opacity-45 grayscale" : ""
+                                !isInstalled ? "opacity-65 grayscale-[55%]" : ""
                               }`}
                             >
                               <p className="line-clamp-3 text-base font-light text-white">{game.title}</p>
@@ -935,13 +935,13 @@ export function AllGamesOverlay({
                           )}
 
                           {!isInstalled && (
-                            <div className="pointer-events-none absolute inset-0 bg-black/35" />
+                            <div className="pointer-events-none absolute inset-0 bg-black/15" />
                           )}
 
-                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent p-3 pt-8">
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3 pt-8">
                             <p
                               className={`truncate text-sm font-light tracking-wide ${
-                                !isInstalled ? "text-white/50" : "text-white"
+                                !isInstalled ? "text-white/75" : "text-white"
                               }`}
                             >
                               {game.title}

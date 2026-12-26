@@ -94,7 +94,7 @@ function RankingPosterCard({
           <img
             src={coverSrc}
             alt={game.title}
-            className={`h-full w-full object-cover ${!isInstalled ? "grayscale brightness-[0.35]" : ""}`}
+            className={`h-full w-full object-cover ${!isInstalled ? "grayscale-[65%] brightness-[0.62]" : ""}`}
             draggable={false}
           />
         ) : (
@@ -202,13 +202,13 @@ const DraggableGamePoster = memo(function DraggableGamePoster({
             decoding="async"
             draggable={false}
             className={`h-full w-full select-none object-cover transition-[filter,opacity] duration-150 ${
-              !isInstalled ? "grayscale brightness-[0.32] contrast-[0.95]" : ""
+              !isInstalled ? "grayscale-[65%] brightness-[0.62]" : ""
             }`}
           />
         ) : (
           <div
             className={`flex h-full w-full items-end bg-gradient-to-br from-zinc-800 via-zinc-900 to-[#07080B] p-2.5 ${
-              !isInstalled ? "opacity-45 grayscale" : ""
+              !isInstalled ? "opacity-65 grayscale-[55%]" : ""
             }`}
           >
             <span className="line-clamp-3 text-xs font-light leading-tight text-white">
@@ -216,9 +216,9 @@ const DraggableGamePoster = memo(function DraggableGamePoster({
             </span>
           </div>
         )}
-        {!isInstalled && <div className="pointer-events-none absolute inset-0 bg-black/35" />}
+        {!isInstalled && <div className="pointer-events-none absolute inset-0 bg-black/15" />}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-2 pb-1.5 pt-5 opacity-0 transition-opacity group-hover:opacity-100">
-          <p className={`truncate text-xs font-light ${!isInstalled ? "text-white/55" : "text-white"}`}>
+          <p className={`truncate text-xs font-light ${!isInstalled ? "text-white/75" : "text-white"}`}>
             {game.title}
           </p>
         </div>

@@ -234,13 +234,13 @@ export function GameCarousel({
                     decoding="async"
                     draggable={false}
                     className={`h-full w-full select-none object-cover transition-[filter,opacity] duration-200 ${
-                      !isInstalled ? "grayscale brightness-[0.35] contrast-[0.95]" : ""
+                      !isInstalled ? "grayscale-[65%] brightness-[0.62]" : ""
                     }`}
                   />
                 ) : (
                   <div
                     className={`flex h-full w-full flex-col justify-end bg-gradient-to-br from-zinc-800 via-zinc-900 to-[#07080B] p-3.5 ${
-                      !isInstalled ? "opacity-45 grayscale" : ""
+                      !isInstalled ? "opacity-65 grayscale-[55%]" : ""
                     }`}
                   >
                     <p className="line-clamp-3 text-base font-light leading-snug text-white">
@@ -251,7 +251,7 @@ export function GameCarousel({
 
                 {!isInstalled && (
                   <>
-                    <div className="pointer-events-none absolute inset-0 bg-black/35" />
+                    <div className="pointer-events-none absolute inset-0 bg-black/15" />
                     <span className="pointer-events-none absolute left-2 top-2 rounded border border-white/15 bg-black/85 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-white/60">
                       Uninstalled
                     </span>
