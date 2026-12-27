@@ -94,12 +94,12 @@ fn spawn_backend_sidecar() -> Option<Child> {
         c
     } else {
         let root = find_project_root()?;
-        let venv_pythonw = root.join("backend").join(".venv").join("Scripts").join("pythonw.exe");
         let venv_python = root.join("backend").join(".venv").join("Scripts").join("python.exe");
-        let python_bin: PathBuf = if venv_pythonw.is_file() {
-            venv_pythonw
-        } else if venv_python.is_file() {
+        let venv_pythonw = root.join("backend").join(".venv").join("Scripts").join("pythonw.exe");
+        let python_bin: PathBuf = if venv_python.is_file() {
             venv_python
+        } else if venv_pythonw.is_file() {
+            venv_pythonw
         } else {
             PathBuf::from("python")
         };
@@ -113,6 +113,7 @@ fn spawn_backend_sidecar() -> Option<Child> {
             "127.0.0.1",
             "--port",
             "8742",
+            "--no-use-colors",
         ])
         .current_dir(&root);
         c
@@ -128,7 +129,7 @@ fn spawn_backend_sidecar() -> Option<Child> {
     let child = cmd.spawn().ok()?;
 
     // Wait briefly so the UI sees /api/games ready on first load
-    for _ in 0..20 {
+    for _ in 0..40 {
         if is_backend_reachable() {
             break;
         }

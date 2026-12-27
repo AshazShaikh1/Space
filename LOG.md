@@ -18,3 +18,4 @@
 2026-12-26 | README.md, package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json | Batch 3: bumped version to 0.1.1, updated README for Settings modal/multi-folder scanning/19 tests, rebuilt local release installers, and pushed v0.1.1 tag
 2026-12-26 | backend/save_detector.py, src/components/SettingsModal.tsx, backend/tests/test_api.py | Fixed single-game root folder discovery and triggered immediate syncLibrary() when saving changed Game Folders in Settings
 2026-12-26 | package.json, src-tauri/Cargo.toml, src-tauri/tauri.conf.json | Bumped to 0.1.2, rebuilt local NSIS/MSI installers, pushed v0.1.2 tag, and launched local installer
+2026-12-27 | src-tauri/src/main.rs, backend/run_server.py, package.json, src-tauri/{Cargo.toml,tauri.conf.json} | Fixed pythonw/noconsole uvicorn isatty crash (prefer python.exe + CREATE_NO_WINDOW + --no-use-colors; devnull + log_config=None in run_server.py) and bumped to 0.1.3

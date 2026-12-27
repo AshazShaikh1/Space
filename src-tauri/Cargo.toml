@@ -1,6 +1,6 @@
 [package]
 name = "space"
-version = "0.1.2"
+version = "0.1.3"
 description = "Space — Offline-First Console-Grade PC Game Library"
 authors = ["Space"]
 edition = "2021"
